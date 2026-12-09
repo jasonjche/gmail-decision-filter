@@ -11,15 +11,25 @@ var __GDF = (() => {
   // Defaults & Configurable Label Routing
   // ---------------------------------------------------------------------------
   var DEFAULT_ROUTES = {
-    sales:                  { label: "Cold Email",       archive: true,  enabled: true,  description: "A vendor pitches a product or service, asks for a demo or meeting, or seeks the right buyer." },
-    recruiter:              { label: "Cold Email",       archive: true,  enabled: true,  description: "A recruiter sells recruiting, staffing, contractor, or talent placement services." },
-    agency:                 { label: "Cold Email",       archive: true,  enabled: true,  description: "An agency or freelancer pitches development, design, marketing, SEO, or lead-generation services." },
-    fake_followup:          { label: "Cold Email",       archive: true,  enabled: true,  description: "The sender bumps or follows up on an unanswered cold sales email." },
-    partnership:            { label: "Cold Email",       archive: true,  enabled: true,  description: "The sender asks for paid promotion, sponsorship, affiliate placement, guest posts, backlinks, or a commercial partnership." },
-    job_application:        { label: "Inbound Apps",     archive: true,  enabled: true,  description: "An unsolicited candidate applies for a job, internship, or engineering role, including a resume, portfolio, or trial-task offer." },
-    product_newsletter:     { label: "Promos & Updates", archive: true,  enabled: true,  description: "A bulk product announcement, release note, feature or pricing update, or product or membership upsell." },
-    promotional_newsletter: { label: "Promos & Updates", archive: true,  enabled: true,  description: "A commercial broadcast promoting a webinar, event, discount, sale, vendor content, or offer." },
-    newsletter:             { label: "Newsletter",       archive: false, enabled: true,  description: "An editorial or educational newsletter without commercial promotion. Label and keep in inbox." }
+    events_invites:         { label: "1: Events & Invites",  archive: false, enabled: true, bg: "#a4c2f4", fg: "#1c4587", description: "A curated event invite, mixer, office hours, conference logistics, or RSVP update worth seeing in the inbox." },
+    newsletter:             { label: "2: Newsletter",        archive: false, enabled: true, bg: "#d0bcf1", fg: "#3d188e", description: "An editorial or educational newsletter without commercial promotion. Label and keep in inbox." },
+    job_application:        { label: "3: Inbound Apps",      archive: true,  enabled: true, bg: "#b3efd3", fg: "#0b4f30", description: "An unsolicited candidate applies for a job, internship, or engineering role, including a resume, portfolio, or trial-task offer." },
+    receipts_billing:       { label: "4: Receipts & Billing",archive: true,  enabled: true, bg: "#e7e7e7", fg: "#434343", description: "A receipt, invoice, order confirmation, billing statement, or payment confirmation that should be archived for records." },
+    product_newsletter:     { label: "5: Promos & Updates",  archive: true,  enabled: true, bg: "#fce8b3", fg: "#7a4706", description: "A bulk product announcement, release note, feature or pricing update, or product or membership upsell." },
+    promotional_newsletter: { label: "5: Promos & Updates",  archive: true,  enabled: true, bg: "#fce8b3", fg: "#7a4706", description: "A commercial broadcast promoting a webinar, event, discount, sale, vendor content, or offer." },
+    sales:                  { label: "6: Cold Email",        archive: true,  enabled: true, bg: "#f6c5be", fg: "#822111", description: "A vendor pitches a product or service, asks for a demo or meeting, or seeks the right buyer." },
+    recruiter:              { label: "6: Cold Email",        archive: true,  enabled: true, bg: "#f6c5be", fg: "#822111", description: "A recruiter sells recruiting, staffing, contractor, or talent placement services." },
+    agency:                 { label: "6: Cold Email",        archive: true,  enabled: true, bg: "#f6c5be", fg: "#822111", description: "An agency or freelancer pitches development, design, marketing, SEO, or lead-generation services." },
+    fake_followup:          { label: "6: Cold Email",        archive: true,  enabled: true, bg: "#f6c5be", fg: "#822111", description: "The sender bumps or follows up on an unanswered cold sales email." },
+    partnership:            { label: "6: Cold Email",        archive: true,  enabled: true, bg: "#f6c5be", fg: "#822111", description: "The sender asks for paid promotion, sponsorship, affiliate placement, guest posts, backlinks, or a commercial partnership." }
+  };
+
+  var PERSONAL_ROUTES = {
+    finance_travel:         { label: "1: Finance & Travel",  archive: false, enabled: true, bg: "#a4c2f4", fg: "#1c4587", description: "Bank alert, credit card statement, flight change, boarding pass, or travel itinerary." },
+    newsletter:             { label: "2: Newsletter",        archive: false, enabled: true, bg: "#d0bcf1", fg: "#3d188e", description: "An editorial or educational newsletter (Substack, essays) without commercial promotion." },
+    receipts_orders:        { label: "3: Receipts & Orders", archive: true,  enabled: true, bg: "#e7e7e7", fg: "#434343", description: "Order confirmation, shipping receipt, DoorDash/Uber/Amazon receipt, or subscription invoice." },
+    promotional_newsletter: { label: "4: Promos & Sales",    archive: true,  enabled: true, bg: "#fce8b3", fg: "#7a4706", description: "Retail deals, coupons, sales, marketing newsletters, or product upsells." },
+    recruiter_cold:         { label: "5: Recruiters & Cold", archive: true,  enabled: true, bg: "#f6c5be", fg: "#822111", description: "Unsolicited recruiter outreach, sales pitch, or cold solicitation." }
   };
 
   var NOT_COLD_DESC = "Anything else that belongs in the inbox: customer support, personal notes, active-relationship colleague follow-ups, curated VC/partner/founder event invites, startup credit/benefit notices, introductions, receipts, security/opt-out notices, or calendar items.";
@@ -1042,10 +1052,33 @@ var __GDF = (() => {
   }
 
   function ensureLabels(cfg) {
-    const names = new Set();
-    for (const r of Object.values(activeRoutes(cfg))) names.add(r.label);
-    if (cfg.aiDetectionEnabled && cfg.aiWrittenLabel) names.add(cfg.aiWrittenLabel);
-    names.forEach(getOrCreateLabel);
+    const styleByName = new Map();
+    for (const r of Object.values(activeRoutes(cfg))) {
+      if (!styleByName.has(r.label)) styleByName.set(r.label, { bg: r.bg || "#e7e7e7", fg: r.fg || "#434343" });
+    }
+    if (cfg.aiDetectionEnabled && cfg.aiWrittenLabel) {
+      styleByName.set(cfg.aiWrittenLabel, { bg: "#fbc8d9", fg: "#83334c" });
+    }
+    if (typeof Gmail === "undefined" || !Gmail.Users || !Gmail.Users.Labels) {
+      for (const name of styleByName.keys()) getOrCreateLabel(name);
+      return;
+    }
+    const existing = (Gmail.Users.Labels.list("me").labels || []);
+    const byName = new Map(existing.map((l) => [l.name, l]));
+    for (const [name, c] of styleByName.entries()) {
+      const target = byName.get(name);
+      const color = { backgroundColor: c.bg, textColor: c.fg };
+      if (target) Gmail.Users.Labels.patch({ color }, "me", target.id);
+      else Gmail.Users.Labels.create({ name, labelListVisibility: "labelShow", messageListVisibility: "show", color }, "me");
+    }
+  }
+
+  function applyPersonalPreset() {
+    const cfg = loadConfig(kv);
+    cfg.routes = PERSONAL_ROUTES;
+    saveConfig(kv, cfg);
+    ensureLabels(cfg);
+    return "Applied Personal Gmail preset (1-5 + AI-Written colors).";
   }
 
   function backtestQuery(query, limit) {
@@ -1161,8 +1194,8 @@ var __GDF = (() => {
   function run2() { return pipeline(); }
 
   return {
-    DEFAULT_CONFIG, DEFAULT_ROUTES, KNOWN_GCP_APPS, PROVIDERS,
-    apiGetState, apiRunNow, apiSaveSettings, apiTestKey, backtestQuery, backtestRecent,
+    DEFAULT_CONFIG, DEFAULT_ROUTES, PERSONAL_ROUTES, KNOWN_GCP_APPS, PROVIDERS,
+    apiGetState, apiRunNow, apiSaveSettings, apiTestKey, applyPersonalPreset, backtestQuery, backtestRecent,
     decide, doGet, extractFeatures, parseDecisionResponse, run: run2, setup, shouldLabelAiWritten
   };
 })();
@@ -1171,6 +1204,7 @@ function apiGetState() { return __GDF.apiGetState.apply(null, arguments); }
 function apiRunNow() { return __GDF.apiRunNow.apply(null, arguments); }
 function apiSaveSettings() { return __GDF.apiSaveSettings.apply(null, arguments); }
 function apiTestKey() { return __GDF.apiTestKey.apply(null, arguments); }
+function applyPersonalPreset() { return __GDF.applyPersonalPreset.apply(null, arguments); }
 function backtestQuery(q, n) { return __GDF.backtestQuery(q, n); }
 function backtestRecent(d, n) { return __GDF.backtestRecent(d, n); }
 function doGet() { return __GDF.doGet.apply(null, arguments); }
