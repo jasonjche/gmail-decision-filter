@@ -279,7 +279,8 @@ var __GDF = (() => {
       aiMetadataSource: detectAiMetadataSource(email.headers, gcpId),
       sentViaSmtpSequencer: /by\s+smtp\.gmail\.com\s+with\s+ESMTPSA/i.test(email.headers["received"] || ""),
       isPlainTextOnly: /^text\/plain\b/i.test((email.headers["content-type"] || "").trim()),
-      isFakeReplySubject: /^\s*re:\s*/i.test(email.subject || "") && !email.headers["in-reply-to"] && email.threadMessageCount === 1 && !email.userInThread,
+      isFakeReplySubject: /^\s*re:\s*/i.test(email.subject || "") && !email.headers["in-reply-to"] && !email.headers["references"] && email.threadMessageCount === 1 && !email.userInThread,
+      hasOneClickUnsubscribe: !!email.headers["list-unsubscribe-post"],
       wordCount: countWords(cleanedBody),
       cleanedBody
     };
@@ -382,6 +383,7 @@ var __GDF = (() => {
           sentViaSmtpSequencer: !!(f && f.sentViaSmtpSequencer),
           isPlainTextOnly: !!(f && f.isPlainTextOnly),
           isFakeReplySubject: !!(f && f.isFakeReplySubject),
+          hasOneClickUnsubscribe: !!(f && f.hasOneClickUnsubscribe),
           wordCount: f ? f.wordCount : countWords(bodyText)
         },
         body: bodyText
