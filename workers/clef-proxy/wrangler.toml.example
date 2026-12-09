@@ -1,0 +1,8 @@
+name = "gmail-clef-proxy"
+main = "index.js"
+compatibility_date = "2025-01-01"
+# Replace with your Cloudflare Account ID (found via `npx wrangler whoami`)
+account_id = "YOUR_CLOUDFLARE_ACCOUNT_ID"
+
+[ai]
+binding = "AI"

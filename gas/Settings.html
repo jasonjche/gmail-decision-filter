@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Gmail Decision Filter</title>
+  <style>
+    :root { --bg: #0f1115; --card: #171a21; --border: #2a2f3a; --fg: #e7eaf0; --muted: #98a2b3; --accent: #5b8cff; --ok: #34d399; --warn: #fbbf24; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.45; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; background: #0d1016; color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+    textarea { min-height: 70px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.sec { background: #232834; color: var(--fg); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; background: #232834; }
+    .pill.ok { background: rgba(52,211,153,.15); color: var(--ok); }
+    .msg { font-size: 12px; margin-top: 8px; color: var(--ok); }
+    .dec { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .dec:last-child { border-bottom: 0; }
+    .dec .meta { color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gmail Decision Filter</h1>
+    <p class="sub" id="userLine">Loading...</p>
+
+    <div class="card">
+      <h2>1 · Primary & Fallback Decision Provider</h2>
+      <div class="row">
+        <div>
+          <label>Primary provider</label>
+          <select id="provider"></select>
+        </div>
+        <div>
+          <label>Model (optional override)</label>
+          <input id="model" placeholder="Leave blank for default" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Worker URL / Account ID / Base URL</label>
+          <input id="baseUrl" placeholder="https://gmail-clef-proxy.<subd>.workers.dev" />
+        </div>
+        <div>
+          <label>API Key / Bearer Token</label>
+          <input id="apiKey" type="password" placeholder="Paste key or token" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Fallback provider (optional)</label>
+          <select id="fallbackProvider"></select>
+        </div>
+        <div>
+          <label>Fallback API Key</label>
+          <input id="fallbackApiKey" type="password" placeholder="Optional fallback key" />
+        </div>
+      </div>
+      <div class="btns">
+        <button class="sec" onclick="testConn()">Test connection</button>
+        <span id="testMsg" class="msg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Custom Label Routing</h2>
+      <table>
+        <thead><tr><th>Category</th><th>Gmail Label</th><th>Archive?</th><th>On?</th></tr></thead>
+        <tbody id="routesBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label>AI-Written badge label (label-only, never archives)</label>
+          <input id="aiWrittenLabel" placeholder="AI-Written" />
+        </div>
+        <div>
+          <label>AI-Written confidence threshold (0.50–0.99)</label>
+          <input id="aiWrittenThreshold" type="number" step="0.01" min="0.5" max="0.99" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Strictness, Safety & Allowlist</h2>
+      <div class="row">
+        <div>
+          <label>Strictness</label>
+          <select id="threshold">
+            <option value="conservative">Conservative (≥92%)</option>
+            <option value="balanced">Balanced (≥85%)</option>
+            <option value="aggressive">Aggressive (≥72%)</option>
+          </select>
+        </div>
+        <div>
+          <label>Dry run</label>
+          <select id="dryRun">
+            <option value="auto">First 24h</option>
+            <option value="on">Always (label only)</option>
+            <option value="off">Off (archive enabled)</option>
+          </select>
+        </div>
+      </div>
+      <label>Never touch these senders or domains (one per line)</label>
+      <textarea id="allowlist" placeholder="friend@example.com&#10;important-partner.com"></textarea>
+      <div class="btns">
+        <button onclick="save()">Save &amp; turn on</button>
+        <button class="sec" onclick="runNow()">Run now</button>
+        <span id="saveMsg" class="msg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent Decisions</h2>
+      <div id="decisions"></div>
+    </div>
+  </main>
+
+  <script>
+    let STATE = null;
+    function esc(s) { return String(s || "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c])); }
+    function render(s) {
+      STATE = s;
+      document.getElementById("userLine").textContent = "Signed in as " + s.user + (s.status ? " · Mode: " + (s.status.mode || "search") + " · AI calls today: " + (s.usage ? s.usage.count : 0) : "");
+      const opts = ['<option value="none">None</option>'].concat(s.providers.map(p => '<option value="' + p.id + '">' + esc(p.label) + '</option>')).join("");
+      document.getElementById("provider").innerHTML = opts;
+      document.getElementById("fallbackProvider").innerHTML = opts;
+      const c = s.config;
+      document.getElementById("provider").value = c.provider || "clef_worker";
+      document.getElementById("model").value = c.model || "";
+      document.getElementById("baseUrl").value = c.baseUrl || "";
+      document.getElementById("apiKey").value = c.apiKey || "";
+      document.getElementById("fallbackProvider").value = c.fallbackProvider || "none";
+      document.getElementById("fallbackApiKey").value = c.fallbackApiKey || "";
+      document.getElementById("threshold").value = c.threshold || "balanced";
+      document.getElementById("dryRun").value = c.dryRun || "auto";
+      document.getElementById("allowlist").value = (c.allowlist || []).join("\n");
+      document.getElementById("aiWrittenLabel").value = c.aiWrittenLabel || "AI-Written";
+      document.getElementById("aiWrittenThreshold").value = c.aiWrittenThreshold || 0.72;
+
+      const tbody = document.getElementById("routesBody");
+      tbody.innerHTML = Object.entries(c.routes || {}).map(([k, r]) =>
+        '<tr data-cat="' + esc(k) + '"><td>' + esc(k) + '</td>' +
+        '<td><input class="r-label" value="' + esc(r.label) + '" /></td>' +
+        '<td><input class="r-arch" type="checkbox"' + (r.archive ? ' checked' : '') + ' style="width:auto" /></td>' +
+        '<td><input class="r-en" type="checkbox"' + (r.enabled !== false ? ' checked' : '') + ' style="width:auto" /></td></tr>'
+      ).join("");
+
+      const decEl = document.getElementById("decisions");
+      decEl.innerHTML = (s.decisions || []).slice(0, 25).map(d =>
+        '<div class="dec"><strong>' + esc(d.subject) + '</strong> <span class="pill ok">' + esc(d.action === "none" ? "Kept" : (d.label || d.category)) + '</span>' +
+        (d.aiFlagged ? ' <span class="pill">AI-Written</span>' : '') +
+        '<div class="meta">' + esc(d.fromEmail) + ' · ' + esc(d.category) + ' · ' + Math.round((d.confidence || 0) * 100) + '% · ' + esc(d.reason) + '</div></div>'
+      ).join("") || '<div class="meta">No decisions yet.</div>';
+    }
+    function collectRoutes() {
+      const out = JSON.parse(JSON.stringify(STATE.config.routes || {}));
+      document.querySelectorAll("#routesBody tr").forEach(tr => {
+        const k = tr.getAttribute("data-cat");
+        if (!out[k]) out[k] = {};
+        out[k].label = tr.querySelector(".r-label").value.trim() || "Cold Email";
+        out[k].archive = tr.querySelector(".r-arch").checked;
+        out[k].enabled = tr.querySelector(".r-en").checked;
+      });
+      return out;
+    }
+    function save() {
+      document.getElementById("saveMsg").textContent = "Saving...";
+      google.script.run.withSuccessHandler(s => { render(s); document.getElementById("saveMsg").textContent = "Saved!"; }).apiSaveSettings({
+        provider: document.getElementById("provider").value,
+        model: document.getElementById("model").value,
+        baseUrl: document.getElementById("baseUrl").value,
+        apiKey: document.getElementById("apiKey").value,
+        fallbackProvider: document.getElementById("fallbackProvider").value,
+        fallbackApiKey: document.getElementById("fallbackApiKey").value,
+        threshold: document.getElementById("threshold").value,
+        dryRun: document.getElementById("dryRun").value,
+        allowlist: document.getElementById("allowlist").value.split("\n"),
+        aiWrittenLabel: document.getElementById("aiWrittenLabel").value,
+        aiWrittenThreshold: Number(document.getElementById("aiWrittenThreshold").value),
+        routes: collectRoutes()
+      });
+    }
+    function testConn() {
+      document.getElementById("testMsg").textContent = "Testing...";
+      google.script.run.withSuccessHandler(r => { document.getElementById("testMsg").textContent = r.message; }).apiTestKey({
+        provider: document.getElementById("provider").value,
+        model: document.getElementById("model").value,
+        baseUrl: document.getElementById("baseUrl").value,
+        apiKey: document.getElementById("apiKey").value
+      });
+    }
+    function runNow() {
+      document.getElementById("saveMsg").textContent = "Running...";
+      google.script.run.withSuccessHandler(() => { google.script.run.withSuccessHandler(render).apiGetState(); document.getElementById("saveMsg").textContent = "Done!"; }).apiRunNow();
+    }
+    google.script.run.withSuccessHandler(render).apiGetState();
+  </script>
+</body>
+</html>
